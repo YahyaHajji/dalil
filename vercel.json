@@ -1,5 +1,4 @@
 {
-  "framework": "other",
   "installCommand": "npm ci --prefix backend && npm ci --prefix frontend",
   "buildCommand": "npm run build --prefix frontend",
   "outputDirectory": "frontend/dist/dalil/browser",
