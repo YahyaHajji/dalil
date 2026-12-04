@@ -43,14 +43,14 @@ Other procedures are not covered yet: Dalil says so instead of guessing.
 ## How it works
 
 ```
-Angular (frontend)  ──/api──▶  Express (backend)  ──▶  Claude API
+Angular (frontend)  ──/api──▶  Express (backend)  ──▶  Gemini API
                                      │
                      system-prompt.md + demarches.json
 ```
 
 - **Frontend** (`frontend/`): Angular 21, standalone components, no UI library.
-- **Backend** (`backend/`): Node.js + Express. It sends the system prompt and the procedures database to Claude, keeps the conversation history sent by the frontend, checks that the reply is valid JSON, and generates the Word file with [`docx`](https://www.npmjs.com/package/docx).
-- **Model**: `claude-opus-5-5` via the [Anthropic SDK](https://www.npmjs.com/package/@anthropic-ai/sdk).
+- **Backend** (`backend/`): Node.js + Express. It sends the system prompt and the procedures database to Gemini, keeps the conversation history sent by the frontend, checks that the reply is valid JSON, and generates the Word file with [`docx`](https://www.npmjs.com/package/docx).
+- **Model**: `gemini-3.7-flash` via the Gemini Developer API.
 
 | File | Role |
 |---|---|
@@ -61,7 +61,7 @@ Angular (frontend)  ──/api──▶  Express (backend)  ──▶  Claude AP
 
 ## Run it locally
 
-**Requirements:** Node.js 22+ and an [Anthropic API key](https://console.anthropic.com/).
+**Requirements:** Node.js 22+ and a [Gemini API key](https://aistudio.google.com/app/apikey).
 
 1. **Backend**
 
@@ -73,7 +73,7 @@ Angular (frontend)  ──/api──▶  Express (backend)  ──▶  Claude AP
    Create `backend/.env`:
 
    ```
-   ANTHROPIC_API_KEY=your-key-here
+   GEMINI_API_KEY=your-key-here
    ```
 
    Then start it (port 3000):
@@ -94,6 +94,13 @@ Angular (frontend)  ──/api──▶  Express (backend)  ──▶  Claude AP
 
 The API key stays in `backend/.env`, which is ignored by Git. It is never sent to the browser.
 
+## Deploy for free
+
+Dalil can run as one free Render web service: Render builds the Angular app, then Express serves it alongside the API. The included [`render.yaml`](render.yaml) describes this setup. Connect the GitHub repository in Render, choose the free plan, and set `GEMINI_API_KEY` as a secret environment variable. Never commit the key to GitHub or put it in frontend code.
+
+The Gemini free tier has model-specific usage limits and Google may use free-tier prompts and responses to improve its products. Avoid entering personal or sensitive information. Render's free web service sleeps after 15 minutes without traffic, so its first response after being idle may take around a minute.
+
 ## Adding or updating a procedure
 
 Edit `backend/demarches.json` and restart the backend: the server checks that the file is valid JSON at startup. Put anything that is not confirmed (fees, delays...) in the procedure's `a_verifier` list so Dalil never presents it as a fact.
+

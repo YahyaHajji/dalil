@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import Anthropic from '@anthropic-ai/sdk';
 import { genererFiche } from './fiche.js';
 
 const dossier = import.meta.dirname;
@@ -25,12 +24,35 @@ const base = JSON.parse(demarches); // échoue au démarrage si la base est inva
 const systeme = `${prompt}\n\n<base_demarches>\n${demarches}\n</base_demarches>`;
 
 const MAX_HISTORIQUE = 20;
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || null });
-
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+app.set('trust proxy', 1);
 
-app.post('/chat', async (req, res) => {
+const fenetreLimite = 60_000;
+const limiteParAdresse = new Map();
+app.use(['/chat', '/api/chat'], (req, res, next) => {
+  const maintenant = Date.now();
+  const adresse = req.ip || req.socket.remoteAddress || 'unknown';
+  const limite = limiteParAdresse.get(adresse);
+  if (limite && limite.expire > maintenant && limite.requetes >= 20) {
+    return res.status(429).json({ erreur: 'Trop de demandes. Réessaie dans une minute.' });
+  }
+  if (!limite || limite.expire <= maintenant) {
+    limiteParAdresse.set(adresse, { requetes: 1, expire: maintenant + fenetreLimite });
+  } else {
+    limite.requetes += 1;
+  }
+  if (limiteParAdresse.size > 10_000) {
+    for (const [ip, entree] of limiteParAdresse) {
+      if (entree.expire <= maintenant) limiteParAdresse.delete(ip);
+    }
+  }
+  return next();
+});
+
+app.get('/health', (_req, res) => res.json({ ok: true }));
+
+app.post(['/chat', '/api/chat'], async (req, res) => {
   const { message, historique = [] } = req.body ?? {};
 
   if (typeof message !== 'string' || !message.trim()) {
@@ -42,8 +64,8 @@ app.post('/chat', async (req, res) => {
   if (!Array.isArray(historique)) {
     return res.status(400).json({ erreur: "L'historique doit être une liste." });
   }
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return res.status(500).json({ erreur: 'Clé API manquante : ajoute ANTHROPIC_API_KEY dans backend/.env.' });
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(500).json({ erreur: 'Clé API manquante : ajoute GEMINI_API_KEY dans les variables du service.' });
   }
 
   // Historique de la conversation (pour comprendre « tjdid » après la question sur la CNIE)
@@ -54,34 +76,38 @@ app.post('/chat', async (req, res) => {
   while (messages.length && messages[0].role !== 'user') messages.shift();
   messages.push({ role: 'user', content: message.trim() });
 
-  let reponse;
+  let texte;
   try {
-    reponse = await client.messages.create({
-      model: 'claude-opus-5-5',
-      max_tokens: 16000,
-      output_config: { effort: 'medium' },
-      system: [{ type: 'text', text: systeme, cache_control: { type: 'ephemeral' } }],
-      messages,
+    const resultat = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': process.env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systeme }] },
+        contents: messages.map((m) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }],
+        })),
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16000 },
+      }),
     });
+    const donnees = await resultat.json();
+    if (!resultat.ok) {
+      console.error('Erreur Gemini API :', resultat.status, donnees?.error?.status || 'requête refusée');
+      return res.status(resultat.status === 429 ? 503 : 502).json({
+        erreur: resultat.status === 429 ? 'Trop de demandes. Réessaie dans un moment.' : "Le service de l'assistant ne répond pas. Réessaie plus tard.",
+      });
+    }
+    texte = (donnees.candidates?.[0]?.content?.parts || [])
+      .map((partie) => partie.text || '')
+      .join('');
+    if (!texte) throw new Error('réponse Gemini vide');
   } catch (err) {
-    console.error('Erreur API :', err);
-    if (err instanceof Anthropic.AuthenticationError) {
-      return res.status(502).json({ erreur: 'Clé API invalide : vérifie backend/.env.' });
-    }
-    if (err instanceof Anthropic.RateLimitError) {
-      return res.status(503).json({ erreur: 'Trop de demandes. Réessaie dans un moment.' });
-    }
+    console.error('Erreur API :', err.message);
     return res.status(502).json({ erreur: "Le service de l'assistant ne répond pas. Réessaie plus tard." });
   }
-
-  if (reponse.stop_reason === 'refusal') {
-    return res.status(502).json({ erreur: "L'assistant n'a pas pu répondre à cette demande." });
-  }
-
-  const texte = reponse.content
-    .filter((b) => b.type === 'text')
-    .map((b) => b.text)
-    .join('');
 
   // JSON entre le premier "{" et le dernier "}"
   const debut = texte.indexOf('{');
@@ -97,7 +123,7 @@ app.post('/chat', async (req, res) => {
   }
 });
 
-app.post('/fiche', async (req, res) => {
+app.post(['/fiche', '/api/fiche'], async (req, res) => {
   const { nom_complet, ville, reponse } = req.body ?? {};
   const nom = typeof nom_complet === 'string' ? nom_complet.trim() : '';
   const lieu = typeof ville === 'string' ? ville.trim() : '';
@@ -138,4 +164,8 @@ app.post('/fiche', async (req, res) => {
 });
 
 const port = Number(process.env.PORT) || 3000;
+const frontend = path.resolve(dossier, '../frontend/dist/dalil/browser');
+app.use(express.static(frontend));
+app.get(/.*/, (_req, res) => res.sendFile(path.join(frontend, 'index.html')));
 app.listen(port, () => console.log(`Backend Dalil : http://localhost:${port}`));
+

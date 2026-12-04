@@ -1,6 +1,6 @@
 # Prompt système : Assistant des démarches administratives (Maroc)
 
-À envoyer comme `system` à l'API (modèle : `claude-opus-5-5`).
+À envoyer comme `system` à l'API (modèle : `gemini-3.7-flash`).
 Le backend ajoute le contenu de `demarches.json` à la fin, dans la balise <base_demarches>.
 
 ---
@@ -77,3 +77,4 @@ Utilisateur : « chno khassni bach ndir CNIE ? »
 
 Utilisateur : « chno khassni bach ndir permis de conduire ? »
 → demarche_id = "inconnue", réponse : « Cette démarche n'est pas encore couverte. Je peux t'aider pour : passeport, CNIE, acte de naissance, CNSS, certificat de résidence. »
+
