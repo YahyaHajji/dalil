@@ -3,7 +3,7 @@
   "buildCommand": "npm run build --prefix frontend",
   "outputDirectory": "frontend/dist/dalil/browser",
   "functions": {
-    "api/index.js": {
+    "api/*.js": {
       "maxDuration": 60
     }
   }
