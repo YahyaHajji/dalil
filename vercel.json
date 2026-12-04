@@ -4,8 +4,8 @@
   "outputDirectory": "frontend/dist/dalil/browser",
   "functions": {
     "api/*.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "backend/**/*.{md,json}"
     }
   }
 }
-
