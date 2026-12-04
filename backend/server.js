@@ -167,5 +167,10 @@ const port = Number(process.env.PORT) || 3000;
 const frontend = path.resolve(dossier, '../frontend/dist/dalil/browser');
 app.use(express.static(frontend));
 app.get(/.*/, (_req, res) => res.sendFile(path.join(frontend, 'index.html')));
-app.listen(port, () => console.log(`Backend Dalil : http://localhost:${port}`));
+
+export default app;
+
+if (!process.env.VERCEL) {
+  app.listen(port, () => console.log(`Backend Dalil : http://localhost:${port}`));
+}
 

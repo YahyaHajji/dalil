@@ -96,9 +96,9 @@ The API key stays in `backend/.env`, which is ignored by Git. It is never sent t
 
 ## Deploy for free
 
-Dalil can run as one free Render web service: Render builds the Angular app, then Express serves it alongside the API. The included [`render.yaml`](render.yaml) describes this setup. Connect the GitHub repository in Render, choose the free plan, and set `GEMINI_API_KEY` as a secret environment variable. Never commit the key to GitHub or put it in frontend code.
+Dalil can run on Vercel Hobby for personal, non-commercial use. The included [`vercel.json`](vercel.json) configures the Angular build and Express API function. Connect this GitHub repository, then add `GEMINI_API_KEY` as a server-side environment variable in the Vercel project settings. Never commit the key to GitHub or put it in frontend code.
 
-The Gemini free tier has model-specific usage limits and Google may use free-tier prompts and responses to improve its products. Avoid entering personal or sensitive information. Render's free web service sleeps after 15 minutes without traffic, so its first response after being idle may take around a minute.
+The Gemini free tier has model-specific usage limits and Google may use free-tier prompts and responses to improve its products. Avoid entering personal or sensitive information. Vercel Hobby is limited to personal, non-commercial use and its function limits apply.
 
 ## Adding or updating a procedure
 
